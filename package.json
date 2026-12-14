@@ -1,0 +1,14 @@
+{
+  "name": "weather-underground",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Free stand-in for the paid weather-underground API, served through Openoid.",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}
