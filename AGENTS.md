@@ -1,55 +1,55 @@
-# Contract
+# AGENTS — editing this hosted server
 
-You are building a **free stand-in for one paid provider**, in its own repo, to be
-served through Openoid. The parent workspace is `~/projects/openoid` — read it,
-do not edit it (except where this file says to).
+This repo is one of the 14 free stand-in servers behind the Openoid gateway
+(`https://gateway.openoid.eduardoneville.com`). Hosting contract + endpoint
+metadata: `BRIEF.md`. Upstream reverse-engineering notes: `UPSTREAM.md`.
+Human quickstart: `README.md`.
 
-## What "provided through Openoid" means
+## Commands
 
-Openoid serves catalog rows by calling an upstream: `base_url + path` with a fixed
-auth scheme (`src/executor.mjs`), or by running a **native free handler** from
-`src/free-*.mjs` (`{ id, provider, name, description, input, handler }` rows plus a
-`handler({...input})` function that returns a plain object). A native handler is
-the only path that can turn scraped HTML into typed JSON, so that is what you build.
+```sh
+node --check handler.mjs
+node --check server.mjs
+node test/cache.mjs       # offline, prints "cache ok"
+node test/key.mjs         # offline key-path check, prints "key ok"
+node test/smoke.mjs       # live network, exits 0, prints "62 ok"
+```
 
-## Deliverables in this repo
+Contract check: start the server (`PORT=8080 node server.mjs`) and hit
+`GET /health`, `GET /openapi.json`, and one `POST /v1/run`
+(`{"endpoint":"weather-underground--~get_forecast","input":{"lat":40.71,"lon":-74.01}}`).
 
-1. `handler.mjs` — exports `{ PROVIDER, ENDPOINTS, HANDLERS }` in exactly the shape
-   of `~/projects/openoid/src/free-data.mjs`: `PROVIDER` is one object
-   `{ id, name, description, url, docs_url }`; `ENDPOINTS` are rows with
-   `{ id, provider, name, description, price_micros: 0, category, tags, handler, input }`
-   using the same input spec as `BRIEF.md` (keep the parameter names, tighten nothing
-   away); `HANDLERS` maps handler id → `async (input) => object`. Copy helpers from
-   `src/tools.mjs` (`fetchDoc`, `assertPublicUrl`, `htmlToText`, `ToolError`) by
-   importing them from the openoid path or reimplementing them locally — no npm deps.
-2. `server.mjs` — Node 22 built-ins only. `GET /health`, `GET /openapi.json`,
-   `POST /v1/run {endpoint, input}` → `{ ok, endpoint, data }` or `{ ok:false, error:{code,message} }`.
-3. `test/smoke.mjs` — `node test/smoke.mjs`, exits 0, prints `N ok`. It must hit
-   the live origin at least once per handler group and assert the shape, not just
-   the status code.
-4. `README.md` — what it replaces, what is missing versus the paid version, and how
-   to run it.
+## What never to change
+
+- provider id `weather-underground`, repo/row ids `weather-underground--~<operation>`,
+  and the handler key in `handler.mjs` (the key equals the row id).
+- input field names and `required` lists in each endpoint's exported `input`
+  schema: the server validates against it, so the schema must match what the
+  handler itself requires (for example `since_utc`, `stations`, `through_utc` are
+  all required by the batch endpoint).
+- the HTTP envelope: `{ok:true,endpoint,data}` / `{ok:false,error:{code,message}}`,
+  routes `/health`, `/openapi.json`, `/v1/run`, and the status map (400, 404, 405,
+  413, 502, 503, 504, 500).
+- key handling: `WU_API_KEY` when set is the only key used and is never rotated;
+  the baked fallback rotation stays non-fatal; robots.txt compliance, the
+  `OpenoidBot/0.1` User-Agent and the bounded caches/LRU caps.
 
 ## Rules
 
-- **No credentials, no payment.** Every call must work anonymously. If a source now
-  needs a key, find the public alternative and say so.
-- **No bypassing protection.** No CAPTCHA solving, no stealth browsers, no proxy
-  rotation, no forged sessions. If `robots.txt` disallows the path for `*`, do not
-  scrape it: pick the documented free source (e.g. SEC EDGAR for Form 4) or report
-  the gap in the README.
-- Respect rate limits: one request per handler call, a descriptive User-Agent, and
-  a caching layer if the smoke test needs more than a handful of calls.
-- Return typed data, never raw HTML. Drop fields you cannot verify rather than
-  guessing. An empty list is a valid answer; a wrong field is not.
-- Keep the input parameter names from `BRIEF.md` so Openoid's catalog rows and the
-  published schema keep matching.
+- Node 22+ built-ins only. Zero npm dependencies; do not add `node_modules`.
+- One handler per file under `endpoints/`; shared TWC/validation helpers live in
+  `lib/twc.mjs`; `handler.mjs` only wires modules to rows.
+- Return typed JSON, never raw HTML or upstream payloads; drop unverifiable
+  fields to `null` rather than guessing.
 
-## Swarm
+## Where facts live
 
-Use `subagent` with a workflow: `parallel` children, **one per endpoint group**
-(group the endpoints in `BRIEF.md` by what they fetch — quote, earnings, screener …),
-each child writing its handler into this repo, then one child to reconcile into a
-single `handler.mjs`, write `server.mjs` + `test/smoke.mjs`, and run the smoke test.
-Keep children from editing the same file at once: children may only write
-`endpoints/<handler-id>.mjs`, the reconciler owns `handler.mjs`.
+- `BRIEF.md` — hosting contract, runtime, upstream, secrets, verification.
+- `UPSTREAM.md` — historical reverse-engineering brief and input specs.
+- `README.md` — run instructions and measured gaps vs the paid listing.
+
+## Done means
+
+`node --check handler.mjs` and `node --check server.mjs` pass, `node test/cache.mjs`,
+`node test/key.mjs` and `node test/smoke.mjs` exit 0, `/health` + `/openapi.json` +
+one `/v1/run` check pass, and the commit is clean on `master`.
