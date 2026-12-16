@@ -57,7 +57,7 @@ Brief v1, 2026-12-15. Hosted service `weather-underground` on phalanx, registere
 - deploy: push `openoid-gateway` `main` (CI rebuilds both images and runs `docker compose up -d --wait`); recreate the backend after a submodule bump
 
 ## Verification
-- `node test/smoke.mjs` → live origin, prints `62 ok` (~4 s); `node test/cache.mjs` → `cache ok`; `node test/key.mjs` → `key ok`
+- `node test/smoke.mjs` → live origin, prints `62 ok` (~4 s); `node test/cache.mjs` → `cache ok`; `node test/key.mjs` → `key ok`; `node test/contract.mjs` → offline HTTP contract, prints `contract ok`
 - contract check (after `PORT=8080 node server.mjs`):
   - `curl -s localhost:8080/health` → `{"ok":true,"provider":"weather-underground","endpoints":10}`
   - `curl -s localhost:8080/openapi.json` → OpenAPI document naming all 10 ids

@@ -89,6 +89,7 @@ Smoke tests (live origin, sequential, retried once per call):
 node test/smoke.mjs        # prints one line per check, then e.g. "62 ok"
 node test/cache.mjs        # offline -> "cache ok"
 node test/key.mjs          # offline key paths -> "key ok"
+node test/contract.mjs     # offline HTTP contract -> "contract ok"
 ```
 
 Fixtures: PWS `ILONDO440`, lat/lon `40.71/-74.01`, `KJFK`/`US`/`America/New_York`,

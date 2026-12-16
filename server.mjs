@@ -84,6 +84,7 @@ const openapi = () => ({
   },
   paths: {
     '/health': { get: { operationId: 'health', responses: { 200: { description: 'Service status' } } } },
+    '/openapi.json': { get: { operationId: 'openapi', responses: { 200: { description: 'OpenAPI 3.1 document' } } } },
     '/v1/run': {
       post: {
         operationId: 'run',
@@ -107,7 +108,12 @@ const openapi = () => ({
           200: { description: '{ ok: true, endpoint, data }' },
           400: { description: 'invalid_input' },
           404: { description: 'unknown_endpoint / not_found' },
-          502: { description: 'upstream failure' },
+          405: { description: 'method_not_allowed' },
+          413: { description: 'body_too_large' },
+          500: { description: 'internal_error' },
+          502: { description: 'upstream_error / upstream_invalid / upstream_too_large' },
+          503: { description: 'upstream_unavailable' },
+          504: { description: 'upstream_timeout' },
         },
       },
     },
