@@ -1,7 +1,7 @@
 // Minimal Openoid-facing HTTP surface. Node 22 built-ins only.
 import { createServer } from 'node:http';
 import { ENDPOINTS, HANDLERS, PROVIDER } from './handler.mjs';
-import { ToolError } from './lib/twc.mjs';
+import { ToolError, withUpstreamBudget } from './lib/twc.mjs';
 
 const MAX_BODY = 1_000_000;
 const ROWS = new Map(ENDPOINTS.map((row) => [row.id, row]));
@@ -136,7 +136,7 @@ async function run(res, req) {
   if (typeof input !== 'object' || Array.isArray(input)) throw new ToolError('invalid_input', 'input must be an object');
   check(row.input, input, 'input');
 
-  const data = await HANDLERS[endpoint](input);
+  const data = await withUpstreamBudget(() => HANDLERS[endpoint](input));
   send(res, 200, { ok: true, endpoint, data });
 }
 

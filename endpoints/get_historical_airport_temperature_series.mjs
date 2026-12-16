@@ -1,4 +1,4 @@
-import { ToolError, assertTimeZone, bad, historical, isoDate, localDate, num, requireString, ymd } from '../lib/twc.mjs';
+import { ToolError, asUpstreamError, assertTimeZone, bad, historical, isoDate, localDate, num, requireString, ymd } from '../lib/twc.mjs';
 
 export const id = 'get_historical_airport_temperature_series';
 export const name = 'Get temperature series';
@@ -177,9 +177,8 @@ export function localDaySeconds(date, timeZone) {
 }
 
 // fetch() aborts surface as DOMException, but every endpoint must fail with a
-// typed ToolError, so normalise at the upstream seam.
-export const asToolError = (err, what) =>
-  err instanceof ToolError ? err : new ToolError('upstream_unavailable', `${what} did not answer in time`);
+// typed ToolError, so normalise at the upstream seam while preserving typed codes.
+export const asToolError = (err, what) => asUpstreamError(err, what);
 
 export function missingDates(found, start, end) {
   const missing = [];
