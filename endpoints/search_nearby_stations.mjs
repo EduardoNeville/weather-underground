@@ -80,8 +80,10 @@ async function stationCoords(stationId) {
     const lat = num(hit?.lat);
     const lon = num(hit?.lon);
     if (lat !== null && lon !== null) return { lat, lon };
-  } catch {
-    // no directory entry or directory unavailable: try the PWS route below
+  } catch (e) {
+    // Only an explicit not-found falls through to the PWS route; a directory
+    // timeout or outage must stay a typed upstream error, not become not_found.
+    if (!(e instanceof ToolError && e.code === 'not_found')) throw e;
   }
   try {
     const payload = await twcGet('/v2/pws/observations/current', { stationId, units: 'm' });
@@ -90,8 +92,8 @@ async function stationCoords(stationId) {
     const lon = num(obs?.lon);
     if (lat !== null && lon !== null) return { lat, lon };
   } catch (e) {
-    // An unknown PWS id answers 204 with no body, which twcGet has no branch for
-    // and surfaces as a TypeError; only a real upstream failure is rethrown here.
+    // An unknown PWS id answers 204 (twcGet returns null), so only a typed
+    // upstream failure is rethrown here.
     if (e instanceof ToolError && e.code !== 'not_found') throw e;
   }
   throw new ToolError('not_found', `could not resolve coordinates for station ${stationId}`);

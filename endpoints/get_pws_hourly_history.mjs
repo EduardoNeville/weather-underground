@@ -18,19 +18,6 @@ export const input = {
   required: ['station_id'],
 };
 
-// lib/twc.mjs reads res.body unconditionally, so the upstream's 204 (empty body)
-// for an unknown station id arrives as a TypeError instead of a JSON envelope.
-// shortcut: message sniffing; upgrade once lib/twc.mjs treats empty bodies as null.
-async function pwsObservations(path, query) {
-  try {
-    return await twcGet(path, query);
-  } catch (e) {
-    if (e instanceof ToolError) throw e;
-    if (String(e?.message).includes('asyncIterator')) return { observations: [] };
-    throw new ToolError('upstream_error', `upstream request failed: ${e?.message || e}`);
-  }
-}
-
 // The brief has no units parameter for this endpoint, so it is metric only.
 export async function handler({ station_id } = {}) {
   const stationId = requireString(station_id, 'station_id', {
@@ -38,12 +25,12 @@ export async function handler({ station_id } = {}) {
     pattern: /^[A-Za-z0-9_-]{2,32}$/,
   });
 
-  const body = await pwsObservations('/v2/pws/observations/hourly/7day', {
+  const body = await twcGet('/v2/pws/observations/hourly/7day', {
     stationId,
     units: 'm',
     numericPrecision: 'decimal',
   });
-  const rows = body.observations;
+  const rows = body?.observations;
   if (!Array.isArray(rows) || rows.length === 0) {
     throw new ToolError('not_found', 'no observations for that station id');
   }

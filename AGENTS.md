@@ -12,6 +12,7 @@ node --check handler.mjs
 node --check server.mjs
 node test/cache.mjs       # offline, prints "cache ok"
 node test/key.mjs         # offline key-path check, prints "key ok"
+node test/upstream.mjs    # offline upstream client check, prints "upstream ok"
 node test/smoke.mjs       # live network, exits 0, prints "62 ok"
 ```
 

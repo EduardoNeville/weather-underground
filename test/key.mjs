@@ -51,4 +51,21 @@ const broken = await import('../lib/twc.mjs?case=rotate-fail');
 await assert.rejects(broken.twcGet('/v1/test.json'), (err) => err.code === 'upstream_unavailable');
 assert.equal(calls.length, 2);
 
+// 5. Two concurrent 401-fallback calls share ONE key-discovery page fetch and both retry
+calls.length = 0;
+stubFetch(async (url) => {
+  if (url.startsWith('https://www.wunderground.com/')) {
+    await new Promise((r) => setTimeout(r, 10));
+    return new Response('"API_KEY":"pagekey"', { status: 200 });
+  }
+  if (url.includes('apiKey=pagekey')) return json({ ok: 3 });
+  return json({ message: 'unauthorized' }, 401);
+});
+const single = await import('../lib/twc.mjs?case=single-flight');
+const [first, second] = await Promise.all([single.twcGet('/v1/a.json'), single.twcGet('/v1/b.json')]);
+assert.deepEqual(first, { ok: 3 });
+assert.deepEqual(second, { ok: 3 });
+assert.equal(calls.filter((u) => u.startsWith('https://www.wunderground.com/')).length, 1, 'concurrent rotations share one page fetch');
+assert.equal(calls.length, 5, 'two 401 attempts, one page discovery, two retries');
+
 console.log('key ok');

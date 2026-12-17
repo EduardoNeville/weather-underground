@@ -37,7 +37,7 @@ Brief v1, 2026-12-15. Hosted service `weather-underground` on phalanx, registere
 - `POST /v1/run` `{"endpoint":"<id>","input":{…}}` → `{"ok":true,"endpoint","data"}` or `{"ok":false,"error":{"code","message"}}`; body limit 1 MB
 - server validates `input` against the row's schema before calling the handler (required fields, declared types, enum, `additionalProperties: false`; no coercion)
 - status map: 400 `invalid_input`, 404 `unknown_endpoint`/`not_found`, 405 `method_not_allowed`, 413 `body_too_large`, 502 `upstream_error`/`upstream_invalid`/`upstream_too_large`, 503 `upstream_unavailable`, 504 `upstream_timeout`, 500 `internal_error`
-- upstream timeout 25 s (key-discovery page 20 s, NOAA station directory 10 s); response cap 12 MB (airport history 24 MB)
+- upstream budget: 20 s total per `/v1/run` request across all upstream calls (key-discovery page and NOAA station directory included), safely under the 25 s gateway ceiling; every fetch aborts at the remaining budget, timeouts surface as typed 504 `upstream_timeout` and DNS/connection failures as typed 503 `upstream_unavailable`; response cap 12 MB (airport history 24 MB)
 - no response cache; bounded derived state: NOAA ICAO→country map LRU 500 entries, per-timezone `Intl.DateTimeFormat` LRU 512 entries, rotated API key single in-flight
 - one upstream request per station in the batch endpoint (6 concurrent, up to 200 stations, window ≤30 h); history endpoints batch in ≤31-day windows (monthly = whole month; temperature series ≤366 days)
 
