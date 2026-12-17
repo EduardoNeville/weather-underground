@@ -51,5 +51,5 @@ Contract check: start the server (`PORT=8080 node server.mjs`) and hit
 ## Done means
 
 `node --check handler.mjs` and `node --check server.mjs` pass, `node test/cache.mjs`,
-`node test/key.mjs` and `node test/smoke.mjs` exit 0, `/health` + `/openapi.json` +
-one `/v1/run` check pass, and the commit is clean on `master`.
+`node test/key.mjs`, `node test/contract.mjs` and `node test/smoke.mjs` exit 0,
+`/health` + `/openapi.json` + one `/v1/run` check pass, and the commit is clean on `master`.
