@@ -93,14 +93,18 @@ async function forecast() {
   check('forecast: echoes the requested coordinates', f.latitude === 40.71 && f.longitude === -74.01 && f.units === 'm');
   check('forecast: daily has exactly 7 rows', Array.isArray(f.daily) && f.daily.length === 7);
   check('forecast: daily rows carry an ISO date', f.daily.every((d) => isDate(d.date)));
+  // The in-progress local day legitimately reports temperatureMax/Min as null
+  // upstream, so a row may be null but a numeric pair must still be ordered.
   check(
-    'forecast: daily rows carry numeric max/min temperatures',
-    f.daily.every((d) => isNum(d.temperature_max) && isNum(d.temperature_min) && d.temperature_min <= d.temperature_max),
+    'forecast: daily max/min are finite numbers or null, at least one numeric pair, and min <= max when both are numeric',
+    f.daily.every((d) => isNumOrNull(d.temperature_max) && isNumOrNull(d.temperature_min)) &&
+      f.daily.some((d) => isNum(d.temperature_max) && isNum(d.temperature_min)) &&
+      f.daily.every((d) => !(isNum(d.temperature_max) && isNum(d.temperature_min)) || d.temperature_min <= d.temperature_max),
   );
   check('forecast: daily rows have dayparts', f.daily.every((d) => Array.isArray(d.dayparts) && d.dayparts.length >= 1));
   check(
-    'forecast: dayparts carry finite precip_chance where present',
-    f.daily.every((d) => d.dayparts.every((p) => isNumOrNull(p.precip_chance) && (p.phrase === undefined || typeof p.phrase === 'string'))),
+    'forecast: dayparts carry finite-or-null precip_chance and an absent/null/string phrase',
+    f.daily.every((d) => d.dayparts.every((p) => isNumOrNull(p.precip_chance) && (p.phrase == null || typeof p.phrase === 'string'))),
   );
   check('forecast: hourly has at most 48 rows and is not empty', Array.isArray(f.hourly) && f.hourly.length > 0 && f.hourly.length <= 48);
   check('forecast: hourly rows carry ISO local and UTC times', f.hourly.every((h) => isIso(h.time) && isIso(h.time_utc)));
@@ -160,9 +164,21 @@ async function rawHistory() {
       h.daily_summary.reduce((n, d) => n + d.observation_count, 0) === h.observations.length,
   );
 
+  // The last complete calendar month: the month before yesterday's UTC month, so
+  // a run on the 1st or 2nd never asks for a month that is still in progress.
   const end = new Date(`${endDate.slice(0, 4)}-${endDate.slice(4, 6)}-${endDate.slice(6, 8)}T00:00:00Z`);
+  const monthStart = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 1, 1));
+  const monthYear = monthStart.getUTCFullYear();
+  const monthNumber = monthStart.getUTCMonth() + 1;
+  const monthPrefix = `${monthYear}-${String(monthNumber).padStart(2, '0')}`;
+  // Upstream covers whole station-local days, so rows can spill one UTC day past
+  // either boundary of the requested month.
+  const isoDay = (d) => d.toISOString().slice(0, 10);
+  const monthEnd = new Date(Date.UTC(monthYear, monthNumber, 0));
+  const minDay = isoDay(new Date(monthStart.getTime() - DAY));
+  const maxDay = isoDay(new Date(monthEnd.getTime() + DAY));
   const month = await live('get_monthly_observations', () =>
-    call('get_monthly_observations', { station_id: 'KJFK', country_code: 'US', year: end.getUTCFullYear(), month: end.getUTCMonth() + 1 }),
+    call('get_monthly_observations', { station_id: 'KJFK', country_code: 'US', year: monthYear, month: monthNumber }),
   );
   check(
     'monthly observations: same enriched shape as the airport history',
@@ -170,8 +186,8 @@ async function rawHistory() {
   );
   check('monthly observations: covers the whole month', month.observations.length > 48 && month.daily_summary.length >= 2);
   check(
-    'monthly observations: every daily_summary date is inside the requested month',
-    month.daily_summary.every((d) => d.date.startsWith(`${end.getUTCFullYear()}-${String(end.getUTCMonth() + 1).padStart(2, '0')}`)),
+    `monthly observations: every daily_summary date is inside ${monthPrefix} (one UTC day of boundary spill allowed)`,
+    month.daily_summary.every((d) => isDate(d.date) && d.date >= minDay && d.date <= maxDay),
   );
   check('monthly observations: row_count matches the observations', month.response_metadata.row_count === month.observations.length);
 }

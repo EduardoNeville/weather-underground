@@ -40,6 +40,10 @@ supported contract:
 - **PWS readings are `null` when the sensor is offline.** Observed live: `ILONDO440`
   can answer with a timestamp, pressure and precipitation but `null`
   temperature/humidity/wind. A null is the truth here, never a guess.
+- **The current forecast day is `null` where it has not happened yet.** Observed
+  live: `get_forecast` can return its first (in-progress local) daily row with
+  `temperature_max`/`temperature_min` `null` and an empty first daypart. A null is
+  the truth here too, and `test/smoke.mjs` accepts it rather than guessing.
 - **Metric only for the PWS history and every historical endpoint.** Only
   `get_current_weather` and `get_forecast` honour `units: 'e'`; the rest are
   metric (`_c`, `_hpa`, `_kmh`, `_mm`).
